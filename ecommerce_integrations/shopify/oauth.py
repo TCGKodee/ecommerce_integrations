@@ -197,6 +197,14 @@ def refresh_oauth_token(setting, client_secret=None) -> str:
 		update_modified=False,
 	)
 
+	# Commit immediately: this can run inside a longer request/job (e.g. a doc
+	# save that later fails validation, or a background sync that later hits a
+	# per-item error) whose transaction may still get rolled back. Without an
+	# explicit commit here, token_expires_at and oauth_access_token can end up
+	# split across two different transactions — one persists, the other doesn't
+	# — leaving is_token_valid() trusting an expiry with no matching token behind it.
+	frappe.db.commit()
+
 	# Sync only the field we wrote — full reload() would discard in-memory changes
 	# made earlier in the same validate() call (e.g. the shopify_url https-strip)
 	setting.token_expires_at = get_datetime_str(expires_at)
