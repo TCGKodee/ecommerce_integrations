@@ -383,6 +383,8 @@ def upload_erpnext_item(doc, method=None):
 				sku=template_item.item_code,
 				price=template_item.get(ITEM_SELLING_RATE_FIELD),
 				is_stock_item=template_item.is_stock_item,
+				erpnext_item=template_item,
+				setting=setting,
 			)
 			if item.variant_of:
 				product.options = []
@@ -409,6 +411,7 @@ def upload_erpnext_item(doc, method=None):
 						frappe.throw(
 							_("Shopify Error: Missing value for attribute {}").format(attr.attribute)
 						)
+				apply_custom_variant_field_mapping(variant_attributes, item, setting)
 				product.variants.append(Variant(variant_attributes))
 
 			product.save()  # push variant
@@ -439,6 +442,8 @@ def upload_erpnext_item(doc, method=None):
 					product,
 					is_stock_item=template_item.is_stock_item,
 					price=item.get(ITEM_SELLING_RATE_FIELD),
+					erpnext_item=item,
+					setting=setting,
 				)
 			else:
 				variant_attributes = {"sku": item.item_code, "price": item.get(ITEM_SELLING_RATE_FIELD)}
@@ -460,6 +465,7 @@ def upload_erpnext_item(doc, method=None):
 						frappe.throw(
 							_("Shopify Error: Missing value for attribute {}").format(attr.attribute)
 						)
+				apply_custom_variant_field_mapping(variant_attributes, item, setting)
 				product.variants.append(Variant(variant_attributes))
 
 			is_successful = product.save()
@@ -529,12 +535,17 @@ def apply_custom_field_mapping(shopify_product: Product, erpnext_item, setting=N
 	Runs after the core field mapping above, so a custom row can deliberately
 	override a core field (e.g. re-map "title" to a different ERPNext field)
 	as well as set fields core mapping doesn't touch (vendor, tags, handle, ...).
+
+	Only applies product-level rows (options not suffixed " (variant)") — see
+	apply_custom_variant_field_mapping() for the variant-level counterpart,
+	which is called separately since variants are constructed differently
+	depending on whether the item has ERPNext variants or not.
 	"""
 	if setting is None:
 		setting = frappe.get_cached_doc(SETTING_DOCTYPE)
 
 	for row in setting.get("custom_field_mapping") or []:
-		if not row.enabled:
+		if not row.enabled or row.shopify_field.endswith(" (variant)"):
 			continue
 		if not erpnext_item.meta.has_field(row.erpnext_fieldname):
 			msgprint(
@@ -545,6 +556,40 @@ def apply_custom_field_mapping(shopify_product: Product, erpnext_item, setting=N
 			)
 			continue
 		setattr(shopify_product, row.shopify_field, erpnext_item.get(row.erpnext_fieldname))
+
+
+def apply_custom_variant_field_mapping(variant, erpnext_item, setting=None):
+	"""Variant-level counterpart to apply_custom_field_mapping() above.
+
+	`variant` may be either an already-constructed Variant object (the
+	default-variant path, in update_default_variant_properties()) or a plain
+	dict still being assembled before being passed to Variant() (the
+	explicit-variant path, for items with ERPNext variants) — both are
+	written the same way Shopify's variant resource expects.
+
+	`erpnext_item` should be the variant Item itself (not the template) so
+	per-variant values (weight, barcode, ...) come from the right record.
+	"""
+	if setting is None:
+		setting = frappe.get_cached_doc(SETTING_DOCTYPE)
+
+	for row in setting.get("custom_field_mapping") or []:
+		if not row.enabled or not row.shopify_field.endswith(" (variant)"):
+			continue
+		fieldname = row.shopify_field.removesuffix(" (variant)")
+		if not erpnext_item.meta.has_field(row.erpnext_fieldname):
+			msgprint(
+				_("Shopify field mapping skipped: ERPNext Item has no field '{0}'").format(
+					row.erpnext_fieldname
+				),
+				indicator="orange",
+			)
+			continue
+		value = erpnext_item.get(row.erpnext_fieldname)
+		if isinstance(variant, dict):
+			variant[fieldname] = value
+		else:
+			setattr(variant, fieldname, value)
 
 
 def get_shopify_weight_uom(erpnext_weight_uom: str) -> str:
@@ -558,6 +603,8 @@ def update_default_variant_properties(
 	is_stock_item: bool,
 	sku: str | None = None,
 	price: float | None = None,
+	erpnext_item=None,
+	setting=None,
 ):
 	"""Shopify creates default variant upon saving the product.
 
@@ -574,6 +621,9 @@ def update_default_variant_properties(
 		default_variant.price = price
 	if sku is not None:
 		default_variant.sku = sku
+
+	if erpnext_item is not None:
+		apply_custom_variant_field_mapping(default_variant, erpnext_item, setting)
 
 
 def write_upload_log(status: bool, product: Product, item, action="Created") -> None:

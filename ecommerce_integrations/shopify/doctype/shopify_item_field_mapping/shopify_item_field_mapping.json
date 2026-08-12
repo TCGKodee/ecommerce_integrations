@@ -19,12 +19,12 @@
    "reqd": 1
   },
   {
-   "description": "Product-level fields only. Variant-level fields (price, SKU, weight, barcode, etc.) are not supported by this table — they're set from a separate code path per variant.",
+   "description": "Product-level fields apply once per product. Variant-level fields (marked below) apply per variant — for a template item with variants, map the field to a fieldname that exists on the variant Item, since it's read from each variant, not the template.",
    "fieldname": "shopify_field",
    "fieldtype": "Select",
    "in_list_view": 1,
    "label": "Shopify Product Field",
-   "options": "title\nbody_html\nvendor\nproduct_type\ntags\nhandle\nstatus\npublished_scope\ntemplate_suffix",
+   "options": "title\nbody_html\nvendor\nproduct_type\ntags\nhandle\nstatus\npublished_scope\ntemplate_suffix\nprice (variant)\nsku (variant)\ncompare_at_price (variant)\nweight (variant)\nweight_unit (variant)\ngrams (variant)\nbarcode (variant)\ninventory_policy (variant)\ninventory_management (variant)\ntaxable (variant)\nrequires_shipping (variant)\nfulfillment_service (variant)",
    "reqd": 1
   },
   {
