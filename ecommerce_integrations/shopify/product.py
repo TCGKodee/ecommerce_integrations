@@ -4,7 +4,7 @@ import frappe
 from frappe import _, msgprint
 from frappe.utils import cint, cstr
 from frappe.utils.nestedset import get_root_of
-from shopify.resources import Product, Variant
+from shopify.resources import Metafield, Product, Variant
 
 from ecommerce_integrations.ecommerce_integrations.doctype.ecommerce_item import ecommerce_item
 from ecommerce_integrations.shopify.connection import temp_shopify_session
@@ -415,6 +415,7 @@ def upload_erpnext_item(doc, method=None):
 				product.variants.append(Variant(variant_attributes))
 
 			product.save()  # push variant
+			apply_custom_metafield_mapping(product.id, template_item, setting)
 
 			ecom_items = list(set([item, template_item]))
 			for d in ecom_items:
@@ -471,6 +472,8 @@ def upload_erpnext_item(doc, method=None):
 			is_successful = product.save()
 			if is_successful and item.variant_of:
 				map_erpnext_variant_to_shopify_variant(product, item, variant_attributes)
+			if is_successful:
+				apply_custom_metafield_mapping(product.id, template_item, setting)
 
 			write_upload_log(status=is_successful, product=product, item=item, action="Updated")
 
@@ -590,6 +593,70 @@ def apply_custom_variant_field_mapping(variant, erpnext_item, setting=None):
 			variant[fieldname] = value
 		else:
 			setattr(variant, fieldname, value)
+
+
+def apply_custom_metafield_mapping(product_id, erpnext_item, setting=None):
+	"""Push configured ERPNext Item fields to Shopify as product metafields
+	(Shopify Setting > Metafield Mapping, child table "Shopify Item Metafield
+	Mapping").
+
+	Unlike ordinary product/variant fields, metafields aren't part of the
+	Product resource's own save payload in this library — they're a nested
+	resource attached to an existing product id, so this runs after the
+	product has already been saved. Product-level only (no variant metafields
+	yet — Shopify supports them, this just doesn't map them today).
+
+	Existing metafields are matched by (namespace, key) and updated in place
+	rather than duplicated on repeat syncs.
+	"""
+	if setting is None:
+		setting = frappe.get_cached_doc(SETTING_DOCTYPE)
+
+	rows = [row for row in (setting.get("custom_metafield_mapping") or []) if row.enabled]
+	if not rows:
+		return
+
+	existing = {
+		(mf.namespace, mf.key): mf for mf in Metafield.find(resource="products", resource_id=product_id)
+	}
+
+	for row in rows:
+		if not erpnext_item.meta.has_field(row.erpnext_fieldname):
+			msgprint(
+				_("Shopify metafield mapping skipped: ERPNext Item has no field '{0}'").format(
+					row.erpnext_fieldname
+				),
+				indicator="orange",
+			)
+			continue
+
+		value = erpnext_item.get(row.erpnext_fieldname)
+		if value in (None, ""):
+			continue
+
+		metafield = existing.get((row.namespace, row.key))
+		if metafield:
+			metafield.value = value
+			metafield.type = row.metafield_type
+		else:
+			metafield = Metafield(
+				{
+					"namespace": row.namespace,
+					"key": row.key,
+					"value": value,
+					"type": row.metafield_type,
+					"resource": "products",
+					"resource_id": product_id,
+				}
+			)
+
+		if not metafield.save():
+			msgprint(
+				_("Shopify: failed to save metafield {0}.{1}: {2}").format(
+					row.namespace, row.key, ", ".join(metafield.errors.full_messages())
+				),
+				indicator="orange",
+			)
 
 
 def get_shopify_weight_uom(erpnext_weight_uom: str) -> str:

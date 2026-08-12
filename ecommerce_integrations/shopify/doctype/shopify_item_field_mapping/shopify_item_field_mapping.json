@@ -11,11 +11,12 @@
  ],
  "fields": [
   {
-   "description": "Fieldname on the ERPNext Item doctype to read the value from, e.g. \"brand\" or a custom field's fieldname. For variant items, this is read from the variant Item, not the template.",
+   "description": "Fieldname on the ERPNext Item doctype to read the value from. For variant items, this is read from the variant Item, not the template. Options are populated from Item's actual fields when this form loads (see shopify_setting.js); falls back to this static list if that hasn't run yet.",
    "fieldname": "erpnext_fieldname",
-   "fieldtype": "Data",
+   "fieldtype": "Select",
    "in_list_view": 1,
    "label": "ERPNext Item Fieldname",
+   "options": "item_code\nitem_name\nitem_group\ndescription\nbrand\nweight_per_unit\nweight_uom\ncountry_of_origin\ncustoms_tariff_number",
    "reqd": 1
   },
   {

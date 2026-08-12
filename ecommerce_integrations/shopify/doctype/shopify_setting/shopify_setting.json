@@ -53,6 +53,8 @@
   "upload_variants_as_items",
   "product_field_mapping_section",
   "custom_field_mapping",
+  "metafield_mapping_section",
+  "custom_metafield_mapping",
   "inventory_sync_section",
   "warehouse",
   "update_erpnext_stock_levels_to_shopify",
@@ -403,6 +405,20 @@
    "fieldtype": "Table",
    "label": "Product Field Mapping",
    "options": "Shopify Item Field Mapping"
+  },
+  {
+   "collapsible": 1,
+   "depends_on": "eval:doc.upload_erpnext_items",
+   "fieldname": "metafield_mapping_section",
+   "fieldtype": "Section Break",
+   "label": "Metafield Mapping"
+  },
+  {
+   "description": "Push ERPNext Item fields to Shopify as product metafields (namespace + key + type), for custom data that doesn't correspond to a built-in Shopify product field. Applied on top of the product-level table above — product-level only, not per-variant.",
+   "fieldname": "custom_metafield_mapping",
+   "fieldtype": "Table",
+   "label": "Metafield Mapping",
+   "options": "Shopify Item Metafield Mapping"
   },
   {
    "default": "0",

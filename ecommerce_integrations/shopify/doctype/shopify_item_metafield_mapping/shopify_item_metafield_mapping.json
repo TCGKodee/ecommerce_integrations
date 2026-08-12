@@ -1,0 +1,68 @@
+{
+ "actions": [],
+ "creation": "2026-08-11 22:15:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "erpnext_fieldname",
+  "namespace",
+  "key",
+  "metafield_type",
+  "enabled"
+ ],
+ "fields": [
+  {
+   "description": "Fieldname on the ERPNext Item doctype to read the value from. For variant items, read from the variant Item, not the template. Options are populated from Item's actual fields when this form loads (see shopify_setting.js); falls back to this static list if that hasn't run yet.",
+   "fieldname": "erpnext_fieldname",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "ERPNext Item Fieldname",
+   "options": "item_code\nitem_name\nitem_group\ndescription\nbrand\nweight_per_unit\nweight_uom\ncountry_of_origin\ncustoms_tariff_number",
+   "reqd": 1
+  },
+  {
+   "default": "custom",
+   "description": "Shopify metafield namespace, e.g. \"custom\".",
+   "fieldname": "namespace",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Namespace",
+   "reqd": 1
+  },
+  {
+   "description": "Shopify metafield key, e.g. \"material\".",
+   "fieldname": "key",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Key",
+   "reqd": 1
+  },
+  {
+   "fieldname": "metafield_type",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Type",
+   "options": "single_line_text_field\nmulti_line_text_field\nnumber_integer\nnumber_decimal\nboolean\njson\ndate\ndate_time\nurl\ncolor\nweight\ndimension\nvolume\nrating",
+   "reqd": 1
+  },
+  {
+   "default": "1",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled"
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-08-11 22:15:00.000000",
+ "modified_by": "Administrator",
+ "module": "Shopify",
+ "name": "Shopify Item Metafield Mapping",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "track_changes": 1
+}

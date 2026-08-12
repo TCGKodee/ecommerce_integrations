@@ -35,6 +35,50 @@ frappe.ui.form.on("Shopify Setting", {
 			});
 		});
 		frm.trigger("setup_queries");
+		frm.trigger("setup_erpnext_field_pickers");
+	},
+
+	setup_erpnext_field_pickers: function (frm) {
+		// Populate "ERPNext Item Fieldname" in both mapping tables from Item's
+		// actual fields, instead of the static fallback list baked into their
+		// doctype JSON — so users pick a real field instead of typing one.
+		const SKIP_FIELDTYPES = [
+			"Section Break",
+			"Column Break",
+			"Tab Break",
+			"Table",
+			"Table MultiSelect",
+			"Button",
+			"HTML",
+			"Heading",
+			"Fold",
+			"Attach",
+			"Attach Image",
+			"Signature",
+			"Geolocation",
+			"Read Only",
+			"Code",
+			"Text Editor",
+			"Markdown Editor",
+			"HTML Editor",
+			"Icon",
+		];
+
+		frappe.model.with_doctype("Item", () => {
+			const fieldnames = frappe
+				.get_meta("Item")
+				.fields.filter((df) => df.fieldname && !SKIP_FIELDTYPES.includes(df.fieldtype))
+				.map((df) => df.fieldname)
+				.sort();
+			const options = fieldnames.join("\n");
+
+			["custom_field_mapping", "custom_metafield_mapping"].forEach((table_fieldname) => {
+				const grid = frm.fields_dict[table_fieldname] && frm.fields_dict[table_fieldname].grid;
+				if (!grid) return;
+				grid.update_docfield_property("erpnext_fieldname", "options", options);
+				grid.refresh();
+			});
+		});
 	},
 
 	setup_queries: function (frm) {
