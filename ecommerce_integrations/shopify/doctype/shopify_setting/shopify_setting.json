@@ -8,10 +8,15 @@
   "enable_shopify",
   "column_break_4",
   "section_break_2",
+  "authentication_method",
   "shopify_url",
   "column_break_3",
   "password",
   "shared_secret",
+  "client_id",
+  "client_secret",
+  "oauth_access_token",
+  "token_expires_at",
   "section_break_4",
   "webhooks",
   "customer_settings_section",
@@ -46,6 +51,8 @@
   "column_break_34",
   "sync_new_item_as_active",
   "upload_variants_as_items",
+  "product_field_mapping_section",
+  "custom_field_mapping",
   "inventory_sync_section",
   "warehouse",
   "update_erpnext_stock_levels_to_shopify",
@@ -77,6 +84,14 @@
    "label": "Authentication Details"
   },
   {
+   "default": "Static Token",
+   "description": "Static Token: legacy long-lived Access Token (apps created before Jan 2026). OAuth 2.0 Client Credentials: short-lived (24h) tokens auto-refreshed from a Client ID + Client Secret (required for apps created via Shopify Dev Dashboard after Jan 2026).",
+   "fieldname": "authentication_method",
+   "fieldtype": "Select",
+   "label": "Authentication Method",
+   "options": "Static Token\nOAuth 2.0 Client Credentials"
+  },
+  {
    "description": "eg: frappe.myshopify.com",
    "fieldname": "shopify_url",
    "fieldtype": "Data",
@@ -89,16 +104,47 @@
    "fieldtype": "Column Break"
   },
   {
+   "depends_on": "eval:doc.authentication_method==\"Static Token\"",
    "fieldname": "password",
    "fieldtype": "Password",
    "label": "Password / Access Token",
    "mandatory_depends_on": "eval:doc.enable_shopify"
   },
   {
+   "depends_on": "eval:doc.authentication_method==\"Static Token\"",
    "fieldname": "shared_secret",
    "fieldtype": "Data",
    "label": "Shared secret / API Secret",
    "mandatory_depends_on": "eval:doc.enable_shopify"
+  },
+  {
+   "depends_on": "eval:doc.authentication_method==\"OAuth 2.0 Client Credentials\"",
+   "fieldname": "client_id",
+   "fieldtype": "Data",
+   "label": "Client ID",
+   "mandatory_depends_on": "eval:doc.authentication_method==\"OAuth 2.0 Client Credentials\""
+  },
+  {
+   "depends_on": "eval:doc.authentication_method==\"OAuth 2.0 Client Credentials\"",
+   "fieldname": "client_secret",
+   "fieldtype": "Password",
+   "label": "Client Secret",
+   "mandatory_depends_on": "eval:doc.authentication_method==\"OAuth 2.0 Client Credentials\""
+  },
+  {
+   "depends_on": "eval:doc.authentication_method==\"OAuth 2.0 Client Credentials\"",
+   "fieldname": "oauth_access_token",
+   "fieldtype": "Password",
+   "hidden": 1,
+   "label": "OAuth Access Token",
+   "read_only": 1
+  },
+  {
+   "depends_on": "eval:doc.authentication_method==\"OAuth 2.0 Client Credentials\"",
+   "fieldname": "token_expires_at",
+   "fieldtype": "Datetime",
+   "label": "Token Expires At",
+   "read_only": 1
   },
   {
    "collapsible": 1,
@@ -343,6 +389,20 @@
    "fieldname": "sync_new_item_as_active",
    "fieldtype": "Check",
    "label": "Sync New Items as Active"
+  },
+  {
+   "collapsible": 1,
+   "depends_on": "eval:doc.upload_erpnext_items",
+   "fieldname": "product_field_mapping_section",
+   "fieldtype": "Section Break",
+   "label": "Additional Product Field Mapping"
+  },
+  {
+   "description": "Map additional ERPNext Item fields to Shopify product fields when uploading/updating items. Core fields (title, description, product type, weight, SKU, price) are always synced automatically — use this table only for extra fields, or to override a core field with a different ERPNext source field.",
+   "fieldname": "custom_field_mapping",
+   "fieldtype": "Table",
+   "label": "Product Field Mapping",
+   "options": "Shopify Item Field Mapping"
   },
   {
    "default": "0",

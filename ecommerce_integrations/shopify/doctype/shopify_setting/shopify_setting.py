@@ -85,6 +85,31 @@ class ShopifySetting(SettingController):
 
 	# --- Authentication helpers ---
 
+	def _protect_unchanged_passwords(self):
+		"""Guard against Document._save_passwords() silently deleting a stored
+		secret from __Auth.
+
+		Frappe's base save path treats an empty in-memory Password-field value
+		as "user cleared this field" and deletes the corresponding __Auth row
+		(frappe.model.base_document.Document._save_passwords). Password fields
+		are normally re-populated with a dummy placeholder on load so a no-op
+		resave doesn't trip this, but that did not happen reliably here for a
+		Single doctype whose Password fields were only just (re)declared —
+		this silently wiped client_secret and oauth_access_token on 2026-08-11.
+
+		Tell Frappe to leave a field's stored value alone unless this save is
+		genuinely supplying a real (non-dummy) new value for it. oauth_access_token
+		is exclusively written via set_encrypted_password() in oauth.py's
+		refresh_oauth_token() — the generic ORM save path must never touch it.
+		"""
+		ignore = set(self.flags.get("ignore_save_passwords") or [])
+		for fieldname in ("password", "client_secret"):
+			value = self.get(fieldname)
+			if not value or self.is_dummy_password(value):
+				ignore.add(fieldname)
+		ignore.add("oauth_access_token")
+		self.flags.ignore_save_passwords = ignore
+
 	def _set_default_authentication_method(self):
 		"""Set default authentication method for existing documents."""
 		if not self.authentication_method:
@@ -113,6 +138,8 @@ class ShopifySetting(SettingController):
 
 	def before_save(self):
 		"""Pre-generate OAuth token on save for better UX."""
+		self._protect_unchanged_passwords()
+
 		if not self.is_enabled():
 			return
 

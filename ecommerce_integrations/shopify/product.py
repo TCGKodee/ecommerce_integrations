@@ -374,7 +374,7 @@ def upload_erpnext_item(doc, method=None):
 		product.published = False
 		product.status = "active" if setting.sync_new_item_as_active else "draft"
 
-		map_erpnext_item_to_shopify(shopify_product=product, erpnext_item=template_item)
+		map_erpnext_item_to_shopify(shopify_product=product, erpnext_item=template_item, setting=setting)
 		is_successful = product.save()
 
 		if is_successful:
@@ -433,7 +433,7 @@ def upload_erpnext_item(doc, method=None):
 	elif setting.update_shopify_item_on_update:
 		product = Product.find(product_id)
 		if product:
-			map_erpnext_item_to_shopify(shopify_product=product, erpnext_item=template_item)
+			map_erpnext_item_to_shopify(shopify_product=product, erpnext_item=template_item, setting=setting)
 			if not item.variant_of:
 				update_default_variant_properties(
 					product,
@@ -501,7 +501,7 @@ def map_erpnext_variant_to_shopify_variant(shopify_product: Product, erpnext_ite
 	return variant_product_id
 
 
-def map_erpnext_item_to_shopify(shopify_product: Product, erpnext_item):
+def map_erpnext_item_to_shopify(shopify_product: Product, erpnext_item, setting=None):
 	"""Map erpnext fields to shopify, called both when updating and creating new products."""
 
 	shopify_product.title = erpnext_item.item_name
@@ -514,10 +514,37 @@ def map_erpnext_item_to_shopify(shopify_product: Product, erpnext_item):
 		shopify_product.weight = erpnext_item.weight_per_unit
 		shopify_product.weight_unit = uom
 
+	apply_custom_field_mapping(shopify_product, erpnext_item, setting)
+
 	if erpnext_item.disabled:
 		shopify_product.status = "draft"
 		shopify_product.published = False
 		msgprint(_("Status of linked Shopify product is changed to Draft."))
+
+
+def apply_custom_field_mapping(shopify_product: Product, erpnext_item, setting=None):
+	"""Apply user-configured extra field mappings from Shopify Setting > Additional
+	Product Field Mapping (child table "Shopify Item Field Mapping").
+
+	Runs after the core field mapping above, so a custom row can deliberately
+	override a core field (e.g. re-map "title" to a different ERPNext field)
+	as well as set fields core mapping doesn't touch (vendor, tags, handle, ...).
+	"""
+	if setting is None:
+		setting = frappe.get_cached_doc(SETTING_DOCTYPE)
+
+	for row in setting.get("custom_field_mapping") or []:
+		if not row.enabled:
+			continue
+		if not erpnext_item.meta.has_field(row.erpnext_fieldname):
+			msgprint(
+				_("Shopify field mapping skipped: ERPNext Item has no field '{0}'").format(
+					row.erpnext_fieldname
+				),
+				indicator="orange",
+			)
+			continue
+		setattr(shopify_product, row.shopify_field, erpnext_item.get(row.erpnext_fieldname))
 
 
 def get_shopify_weight_uom(erpnext_weight_uom: str) -> str:
